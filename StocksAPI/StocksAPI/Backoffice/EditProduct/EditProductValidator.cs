@@ -1,6 +1,7 @@
 using FastEndpoints;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Stocks.Data;
 using StocksAPI.Data;
 
 namespace StocksAPI.Backoffice.EditProduct;

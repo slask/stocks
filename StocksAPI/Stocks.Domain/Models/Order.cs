@@ -1,5 +1,5 @@
 
-namespace StocksAPI.Models;
+namespace Stocks.Domain.Models;
 
 public class Order
 {

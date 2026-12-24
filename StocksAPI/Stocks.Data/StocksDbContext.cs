@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using StocksAPI.Models;
+using Stocks.Domain.Models;
 
-namespace StocksAPI.Data;
+namespace Stocks.Data;
 
 public class StocksDbContext(DbContextOptions<StocksDbContext> options) : DbContext(options)
 {

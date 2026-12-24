@@ -1,5 +1,6 @@
 using FastEndpoints;
 using Microsoft.EntityFrameworkCore;
+using Stocks.Data;
 using StocksAPI.Data;
 
 namespace StocksAPI.Backoffice.OrderDetails;

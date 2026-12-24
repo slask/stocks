@@ -1,7 +1,8 @@
 using FastEndpoints;
 using Microsoft.EntityFrameworkCore;
+using Stocks.Data;
+using Stocks.Domain.Models;
 using StocksAPI.Data;
-using StocksAPI.Models;
 
 namespace StocksAPI.Backoffice.AddColorToProduct;
 

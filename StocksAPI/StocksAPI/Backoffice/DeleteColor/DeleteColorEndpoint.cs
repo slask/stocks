@@ -1,3 +1,5 @@
+using Stocks.Data;
+
 namespace StocksAPI.Backoffice.DeleteColor;
 
 using FastEndpoints;

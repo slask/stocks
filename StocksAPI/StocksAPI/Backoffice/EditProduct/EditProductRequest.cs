@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using StocksAPI.Models;
+using Stocks.Domain.Models;
 
 namespace StocksAPI.Backoffice.EditProduct;
 

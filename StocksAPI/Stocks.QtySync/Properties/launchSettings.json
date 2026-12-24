@@ -1,0 +1,13 @@
+{
+  "profiles": {
+    "Stocks.QtySync": {
+      "commandName": "Project",
+      "commandLineArgs": "--port 7235",
+      "launchBrowser": false,
+			"environmentVariables": {
+				"ASPNETCORE_ENVIRONMENT": "Development",
+				"DB_CONNECTION_STRING": "User Id=postgres.cdeodqmfmohmvevkcxok;Password=zMJD09L3Po0lvk77;Server=aws-1-eu-central-1.pooler.supabase.com;Port=5432;Database=postgres"
+			}
+    }
+  }
+}

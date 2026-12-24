@@ -1,4 +1,4 @@
-namespace StocksAPI.Models;
+namespace Stocks.Domain.Models;
 
 public enum ProductType
 {
