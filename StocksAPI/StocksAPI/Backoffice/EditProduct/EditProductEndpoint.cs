@@ -20,12 +20,13 @@ public class EditProductEndpoint(StocksDbContext db, ILogger<EditProductEndpoint
 
         if (product == null)
         {
-            await SendNotFoundAsync(ct);
+            await Send.NotFoundAsync(ct);
             return;
         }
 
         product.Name = req.Name;
         product.Category = req.Category;
+        
         
         // Handle stock quantity update if ColorId is provided
         if (req.ColorId.HasValue)
@@ -50,7 +51,7 @@ public class EditProductEndpoint(StocksDbContext db, ILogger<EditProductEndpoint
 
         await db.SaveChangesAsync(ct);
 
-        await SendAsync(new EditProductResponse
+        await Send.ResponseAsync(new EditProductResponse
         {
             Id = product.Id,
             Name = product.Name,

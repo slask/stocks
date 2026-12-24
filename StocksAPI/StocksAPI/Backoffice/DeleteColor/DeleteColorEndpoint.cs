@@ -36,6 +36,6 @@ public class DeleteColorEndpoint(StocksDbContext db) : Endpoint<DeleteColorReque
         db.Remove(color); // This removes the color from the database
         await db.SaveChangesAsync(ct);
 
-        await SendNoContentAsync(ct);
+        await Send.NoContentAsync(ct);
     }
 }

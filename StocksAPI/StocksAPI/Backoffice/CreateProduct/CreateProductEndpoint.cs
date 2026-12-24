@@ -34,7 +34,7 @@ public class CreateProductEndpoint(StocksDbContext db) : Endpoint<CreateProductR
         await db.Products.AddAsync(product, ct);
         await db.SaveChangesAsync(ct);
 
-        await SendAsync(new CreateProductResponse
+        await Send.ResponseAsync(new CreateProductResponse
         {
             Id = product.Id
         }, cancellation: ct);

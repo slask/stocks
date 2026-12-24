@@ -44,7 +44,7 @@ public class AddColorToProductEndpoint(StocksDbContext db)
         product.Colors.Add(color);
         await db.SaveChangesAsync(ct);
 
-        await SendAsync(new AddColorToProductResponse
+        await Send.ResponseAsync(new AddColorToProductResponse
         {
             ColorId = color.Id
         }, cancellation: ct);

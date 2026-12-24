@@ -20,7 +20,7 @@ public class OrderDetailsEndpoint(StocksDbContext db) : Endpoint<OrderDetailsReq
 
         if (order == null)
         {
-            await SendNotFoundAsync(ct);
+            await Send.NotFoundAsync(ct);
             return;
         }
 
@@ -33,7 +33,7 @@ public class OrderDetailsEndpoint(StocksDbContext db) : Endpoint<OrderDetailsReq
             Quantity = item.Quantity
         }).ToList();
 
-        await SendAsync(new OrderDetailsResponse
+        await Send.ResponseAsync(new OrderDetailsResponse
         {
             Items = orderItems
         }, cancellation: ct);

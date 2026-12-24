@@ -25,7 +25,7 @@ public class GetProductEndpoint(StocksDbContext db) : Endpoint<GetProductRequest
 
         if (product == null)
         {
-            await SendNotFoundAsync(ct);
+            await Send.NotFoundAsync(ct);
             return;
         }
 
@@ -47,6 +47,6 @@ public class GetProductEndpoint(StocksDbContext db) : Endpoint<GetProductRequest
             }).ToList();
         }
 
-        await SendAsync(response, cancellation: ct);
+        await Send.ResponseAsync(response, cancellation: ct);
     }
 }

@@ -29,6 +29,6 @@ public class DeleteProductEndpoint(StocksDbContext db) : EndpointWithoutRequest
         db.Products.Remove(product);
         await db.SaveChangesAsync(ct);
 
-        await SendNoContentAsync(ct);
+        await Send.NoContentAsync(ct);
     }
 }

@@ -108,7 +108,7 @@ public class SaveOrderEndpoint(StocksDbContext db, ILogger<SaveOrderEndpoint> lo
         await db.SaveChangesAsync(ct);
 
         // Return response
-        await SendOkAsync(new SaveOrderResponse
+        await Send.OkAsync(new SaveOrderResponse
         {
             OrderId = order.Id,
             Message = "Order saved successfully and stock updated"

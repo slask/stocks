@@ -39,7 +39,7 @@ public class ListProductsEndpoint(StocksDbContext db) : EndpointWithoutRequest<L
                 }
             }).ToList();
 
-        await SendAsync(new ListProductsResponse
+        await Send.ResponseAsync(new ListProductsResponse
         {
             Items = productItems
         }, cancellation: ct);

@@ -45,7 +45,7 @@ public class ListOrdersEndpoint(StocksDbContext db) : Endpoint<ListOrdersRequest
             })
             .ToListAsync(ct);
 
-        await SendAsync(new ListOrdersResponse
+        await Send.ResponseAsync(new ListOrdersResponse
         {
             Items = orders,
             TotalCount = totalCount,
