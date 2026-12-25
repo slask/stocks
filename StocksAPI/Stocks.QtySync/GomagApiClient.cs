@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Stocks.QtySync.Gomag;
 using Stocks.QtySync.Gomag.Requests;
 using Stocks.QtySync.Gomag.Responses;
@@ -13,9 +14,15 @@ namespace Stocks.QtySync;
 /// Methods do not throw for failed calls; they report them on the returned <see cref="Result{T}"/>.
 /// Only cancellation by the caller throws.
 /// </summary>
-public class GomagApiClient(HttpClient httpClient)
+public class GomagApiClient(HttpClient httpClient, ILogger<GomagApiClient> logger)
 {
     private const int MaxPageSize = 100;
+
+    /// <summary>Gomag accepts 1000 products per inventory request; we stay just under.</summary>
+    private const int MaxInventoryBatchSize = 999;
+
+    private const int MaxInventoryRetries = 3;
+    private static readonly TimeSpan InventoryRetryDelay = TimeSpan.FromSeconds(3);
 
     /// <summary>Set on requests that must not be sent twice.</summary>
     internal static readonly HttpRequestOptionsKey<bool> NotRepeatable = new("Gomag.NotRepeatable");
@@ -131,23 +138,126 @@ public class GomagApiClient(HttpClient httpClient)
     }
 
     /// <summary>
-    /// "Update pret si stoc": update price and stock. A successful result can still contain failed items,
-    /// see <see cref="InventoryItemResponse.IsSuccess"/>.
+    /// "Update pret si stoc": update price and stock. Products are sent in batches of <see cref="MaxInventoryBatchSize"/>.
+    /// Products that did not succeed are sent again, up to <see cref="MaxInventoryRetries"/> times, and those still
+    /// failing are logged as errors. The result fails only when no request got through. A successful result can still
+    /// contain failed items, see <see cref="InventoryItemResponse.IsSuccess"/>.
     /// </summary>
     public async Task<Result<UpdatePriceAndStockResponse>> UpdatePriceAndStockAsync(
         UpdatePriceAndStockRequest request, CancellationToken cancellationToken = default)
     {
+        var products = request.Products;
+        // The latest outcome of each product, by its position in the request
+        var outcomes = new InventoryItemResponse[products.Count];
+        var pending = Enumerable.Range(0, products.Count).ToList();
+
+        Result<UpdatePriceAndStockResponse>? lastSuccess = null;
+        Result<UpdatePriceAndStockResponse>? lastFailure = null;
+        var requestCount = 0;
+
+        for (var attempt = 0; attempt <= MaxInventoryRetries && pending.Count > 0; attempt++)
+        {
+            if (attempt > 0)
+            {
+                logger.LogWarning("Retrying {count} products that were not updated (retry {attempt} of {maxRetries})",
+                    pending.Count, attempt, MaxInventoryRetries);
+                await Task.Delay(InventoryRetryDelay, cancellationToken);
+            }
+
+            var retry = new List<int>();
+
+            foreach (var batch in pending.Chunk(MaxInventoryBatchSize))
+            {
+                var result = await SendInventoryBatchAsync([.. batch.Select(index => products[index])], cancellationToken);
+                requestCount++;
+
+                if (result.IsSuccess)
+                    lastSuccess = result;
+                else
+                    lastFailure = result;
+
+                var reported = result.IsSuccess ? result.Value.Items.ToLookup(Identify, StringComparer.OrdinalIgnoreCase) : null;
+
+                foreach (var index in batch)
+                {
+                    var product = products[index];
+                    var answers = reported?[Identify(product)].ToList() ?? [];
+                    var failed = answers.FirstOrDefault(item => !item.IsSuccess);
+
+                    if (failed is null && answers.Count > 0)
+                    {
+                        outcomes[index] = answers[0];
+                        continue;
+                    }
+
+                    outcomes[index] = failed ?? new InventoryItemResponse
+                    {
+                        Sku = product.Sku,
+                        Ean = product.Ean,
+                        Status = result.ErrorResponse?.Error ?? ((int?)result.StatusCode)?.ToString(CultureInfo.InvariantCulture),
+                        ErrorMessage = result.ErrorMessage ?? "Gomag did not report this product."
+                    };
+
+                    // A stock top-up is only sent again when we know Gomag did not apply it
+                    var rejected = failed is not null
+                        || result.StatusCode == HttpStatusCode.TooManyRequests
+                        || (result.ErrorResponse is not null && (int?)result.StatusCode < 500);
+
+                    if (IsRepeatable(product) || rejected)
+                        retry.Add(index);
+                }
+            }
+
+            pending = retry;
+        }
+
+        foreach (var item in outcomes.Where(item => !item.IsSuccess))
+        {
+            logger.LogError("Gomag inventory update failed for SKU {sku}, EAN {ean}: status {status}, {errorMessage}",
+                item.Sku, item.Ean, item.Status, item.ErrorMessage);
+        }
+
+        if (lastSuccess is null && lastFailure is not null)
+            return lastFailure;
+
+        return Result<UpdatePriceAndStockResponse>.Success(
+            new UpdatePriceAndStockResponse
+            {
+                Error = lastSuccess?.Value!.Error,
+                Status = lastSuccess?.Value!.Status,
+                Message = lastSuccess?.Value!.Message,
+                Items = [.. outcomes]
+            },
+            lastSuccess?.StatusCode ?? HttpStatusCode.OK,
+            // A single body only describes the whole update when there was a single request
+            requestCount == 1 ? lastSuccess?.RawBody : null);
+    }
+
+    private async Task<Result<UpdatePriceAndStockResponse>> SendInventoryBatchAsync(
+        IReadOnlyList<ProductInventoryRequest> products, CancellationToken cancellationToken)
+    {
+        var request = new UpdatePriceAndStockRequest { Products = products };
         using var content = new MultipartFormDataContent
         {
             { new StringContent(JsonSerializer.Serialize(request, GomagJson.Request)), "data" }
         };
         var message = new HttpRequestMessage(HttpMethod.Post, "product/inventory/json") { Content = content };
 
-        if (request.Products.Any(product => product.AddStock is not (null or 0)))
+        if (!products.All(IsRepeatable))
             message.Options.Set(NotRepeatable, true);
 
         return await SendAsync<UpdatePriceAndStockResponse>(message, cancellationToken);
     }
+
+    private static bool IsRepeatable(ProductInventoryRequest product) => product.AddStock is null or 0;
+
+    // Gomag identifies a product by its SKU, or by its EAN when no SKU is used
+    private static string Identify(ProductInventoryRequest product) => Identify(product.Sku, product.Ean);
+
+    private static string Identify(InventoryItemResponse item) => Identify(item.Sku, item.Ean);
+
+    private static string Identify(string? sku, string? ean) =>
+        string.IsNullOrEmpty(sku) ? $"ean:{ean}" : $"sku:{sku}";
 
     private async Task<Result<T>> SendAsync<T>(HttpRequestMessage request, CancellationToken cancellationToken)
         where T : class

@@ -9,7 +9,7 @@ namespace Stocks.QtySync;
 public class SyncStocks(ILogger<SyncStocks> logger, StocksDbContext db, GomagApiClient apiClient)
 {
     [Function("SyncStocks")]
-    public async Task Run([TimerTrigger("0 */1 * * * *")] TimerInfo myTimer, CancellationToken cancellationToken)
+    public async Task Run([TimerTrigger("0 30 23 * * *")] TimerInfo myTimer, CancellationToken cancellationToken)
     {
         logger.LogInformation("C# Timer trigger function executed at: {executionTime}", DateTime.Now);
 

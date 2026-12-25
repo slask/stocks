@@ -35,7 +35,7 @@ public record ProductInventoryRequest
     public bool? PriceWithVat { get; init; }
 
     [JsonNumberHandling(JsonNumberHandling.WriteAsString)]
-    public decimal? Stock { get; init; }
+    public int? Stock { get; init; }
 
     /// <summary>
     /// Stock top-up ("Completare stoc"). The documentation does not say whether this is a quantity or a flag.
