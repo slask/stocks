@@ -2,6 +2,7 @@ using Microsoft.Azure.Functions.Worker;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Stocks.Data;
+using Stocks.QtySync.Gomag.Requests;
 
 namespace Stocks.QtySync;
 
@@ -15,9 +16,18 @@ public class SyncStocks(ILogger<SyncStocks> logger, StocksDbContext db, GomagApi
         var productCount = await db.Products.CountAsync(cancellationToken);
         logger.LogInformation("Products in database: {productCount}", productCount);
 
-        var (statusCode, body) = await apiClient.GetHelloWorldAsync(cancellationToken);
-        logger.LogInformation("API responded {statusCode} with {length} characters: {body}",
-            statusCode, body.Length, body[..Math.Min(body.Length, 500)]);
+        var products = await apiClient.ListProductsAsync(new ListProductsRequest(), allPages: true, cancellationToken);
+        if (products.IsSuccess)
+        {
+            logger.LogInformation("Fetched {productCount} products from Gomag. Ids: {productIds}",
+                products.Value.Products.Count,
+                string.Join(", ", products.Value.Products.Select(product => product.Id)));
+        }
+        else
+        {
+            logger.LogError(products.Exception, "Could not list Gomag products. Status {statusCode}: {errorMessage}",
+                products.StatusCode, products.ErrorMessage);
+        }
 
         if (myTimer.ScheduleStatus is not null)
         {

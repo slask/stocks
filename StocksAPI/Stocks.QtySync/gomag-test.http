@@ -1,0 +1,39 @@
+# On-demand Gomag calls. Start the function app first (Debug build), then run a request below.
+# Put the GOMAG_TEST_KEY value from local.settings.json in testKey, and do not commit it.
+@host = http://localhost:7235/api/test/gomag
+@testKey = PASTE-YOUR-KEY
+
+### Products, one small page
+GET {{host}}/products?limit=5
+X-Test-Key: {{testKey}}
+
+### Products, exactly what Gomag sends back
+GET {{host}}/products?limit=5&raw=true
+X-Test-Key: {{testKey}}
+
+### One product by SKU, with its variations
+GET {{host}}/products?sku=YOUR-SKU&addVersions=true
+X-Test-Key: {{testKey}}
+
+### All products (many calls, slow on a large catalog)
+GET {{host}}/products?allPages=true
+X-Test-Key: {{testKey}}
+
+### Orders, first page (contains customer data)
+GET {{host}}/orders
+X-Test-Key: {{testKey}}
+
+### Orders in a date range
+GET {{host}}/orders?startDate=2026-12-01&endDate=2026-12-24
+X-Test-Key: {{testKey}}
+
+### Update stock. WARNING: this changes the real shop. Replace YOUR-SKU before sending.
+POST {{host}}/inventory
+X-Test-Key: {{testKey}}
+Content-Type: application/json
+
+{
+  "products": [
+    { "sku": "YOUR-SKU", "stock": 10, "stockStatus": "instock" }
+  ]
+}
