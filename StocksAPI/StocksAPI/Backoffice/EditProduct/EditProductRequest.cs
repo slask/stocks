@@ -10,6 +10,9 @@ public class EditProductRequest
     public ProductType Category { get; set; }
     
     public Guid? ColorId { get; set; }
+
+    /// <summary>SKU of the color. Required when <see cref="ColorId"/> is set.</summary>
+    public string? Sku { get; set; }
     
     public int QuantityToAdd { get; set; }
 }

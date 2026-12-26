@@ -1,38 +1,174 @@
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Stocks.Data;
+using Stocks.Domain.Models;
+using Stocks.QtySync.Gomag;
 using Stocks.QtySync.Gomag.Requests;
+using Stocks.QtySync.Gomag.Responses;
 
 namespace Stocks.QtySync;
 
-public class SyncStocks(ILogger<SyncStocks> logger, StocksDbContext db, GomagApiClient apiClient)
+/// <summary>Sends the stock from our database to the Gomag shop every night. Nothing is copied the other way.</summary>
+public class SyncStocks(
+    ILogger<SyncStocks> logger, StocksDbContext db, GomagApiClient apiClient, IConfiguration configuration)
 {
+    private const string NewOrderStatusId = "1";
+
+    // Gomag sends order dates without an offset. The shop is Romanian, so they are read as Romanian time.
+    private static readonly TimeZoneInfo ShopTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+
     [Function("SyncStocks")]
     public async Task Run([TimerTrigger("0 30 23 * * *")] TimerInfo myTimer, CancellationToken cancellationToken)
     {
-        logger.LogInformation("C# Timer trigger function executed at: {executionTime}", DateTime.Now);
+        logger.LogInformation("Stock sync started");
 
-        var productCount = await db.Products.CountAsync(cancellationToken);
-        logger.LogInformation("Products in database: {productCount}", productCount);
-
-        var products = await apiClient.ListProductsAsync(new ListProductsRequest(), allPages: true, cancellationToken);
-        if (products.IsSuccess)
+        try
         {
-            logger.LogInformation("Fetched {productCount} products from Gomag. Ids: {productIds}",
-                products.Value.Products.Count,
-                string.Join(", ", products.Value.Products.Select(product => product.Id)));
+            await SaveRunAsync(await SyncAsync(cancellationToken));
         }
-        else
+        catch (Exception exception)
         {
-            logger.LogError(products.Exception, "Could not list Gomag products. Status {statusCode}: {errorMessage}",
-                products.StatusCode, products.ErrorMessage);
+            logger.LogError(exception, "Stock sync stopped before it finished");
+            await SaveRunAsync(SyncReport.Stopped(exception.Message));
+            throw;
         }
 
         if (myTimer.ScheduleStatus is not null)
-        {
             logger.LogInformation("Next timer schedule at: {nextSchedule}", myTimer.ScheduleStatus.Next);
-            
+    }
+
+    /// <summary>Runs the whole update and returns the report to show in the admin page.</summary>
+    private async Task<string> SyncAsync(CancellationToken cancellationToken)
+    {
+        // Without the orders we would put already sold items back on sale, so nothing is sent when they are missing
+        var orders = await ListNewOrdersAsync(cancellationToken);
+        if (!orders.IsSuccess)
+        {
+            logger.LogError(orders.Exception, "Could not list Gomag orders. Status {statusCode}: {errorMessage}",
+                orders.StatusCode, orders.ErrorMessage);
+            return SyncReport.OrdersNotRead(orders.ErrorMessage);
+        }
+
+        var orderedQuantities = SumQuantitiesBySku(orders.Value.Orders);
+        var products = await BuildStockUpdatesAsync(orderedQuantities, cancellationToken);
+        logger.LogInformation("Prepared {productCount} products. New orders: {orderCount}, with {skuCount} different SKUs",
+            products.Count, orders.Value.Orders.Count, orderedQuantities.Count);
+
+        if (products.Count == 0)
+            return SyncReport.NoProducts();
+
+        // Keep this the last step before sending, so a whitelisted run does everything a full run does
+        int? skipped = null;
+        if (IsWhitelistEnabled())
+        {
+            var total = products.Count;
+            products = products.Where(product => SkuWhitelist.Contains(product.Sku)).ToList();
+            skipped = total - products.Count;
+            logger.LogInformation("The SKU whitelist is on: {skippedCount} products skipped, sending {products}",
+                skipped, string.Join(", ", products.Select(product => $"{product.Sku}={product.Stock}")));
+
+            if (products.Count == 0)
+                return SyncReport.NothingWhitelisted(total);
+        }
+
+        // The client retries what fails and logs what is left
+        var update = await apiClient.UpdatePriceAndStockAsync(
+            new UpdatePriceAndStockRequest { Products = products }, cancellationToken);
+
+        var failures = update.IsSuccess
+            ? update.Value.Items.Where(item => !item.IsSuccess).Select(item => (item.Sku!, Explain(item))).ToList()
+            : products.Select(product => (product.Sku!, update.ErrorMessage)).ToList();
+
+        return SyncReport.Finished(products.Count, skipped, failures);
+    }
+
+    /// <summary>The orders of the last 24 hours that nobody has processed yet.</summary>
+    private async Task<Result<ListOrdersResponse>> ListNewOrdersAsync(CancellationToken cancellationToken)
+    {
+        var since = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow.AddHours(-24), ShopTimeZone).DateTime;
+
+        var result = await apiClient.ListOrdersAsync(new ListOrdersRequest
+        {
+            StatusIds = NewOrderStatusId,
+            // Gomag only filters by whole days and does not say if the start day is included, so ask for one more
+            StartDate = DateOnly.FromDateTime(since).AddDays(-1)
+        }, allPages: true, cancellationToken);
+
+        // An order without a date is kept: showing too little stock is safer than selling what we do not have
+        if (result.IsSuccess)
+            result.Value.Orders.RemoveAll(order => order.Date < since);
+
+        return result;
+    }
+
+    private static Dictionary<string, decimal> SumQuantitiesBySku(IEnumerable<OrderResponse> orders) =>
+        orders
+            .SelectMany(order => order.Items)
+            .Where(item => !string.IsNullOrWhiteSpace(item.Sku))
+            .GroupBy(item => item.Sku!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.Sum(item => item.Quantity ?? 0), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>One update per product and color, with the stock left after the new orders.</summary>
+    private async Task<List<ProductInventoryRequest>> BuildStockUpdatesAsync(
+        Dictionary<string, decimal> orderedQuantities, CancellationToken cancellationToken)
+    {
+        var colors = await db.Products
+            .SelectMany(product => product.Colors, (product, color) => new { product.Name, color.Code, color.Sku, color.StockCount })
+            .ToListAsync(cancellationToken);
+
+        var updates = new List<ProductInventoryRequest>();
+
+        // Saved SKUs are unique, but one built for a color without a SKU can still match another color
+        foreach (var group in colors.GroupBy(
+                     color => string.IsNullOrWhiteSpace(color.Sku) ? BuildSku(color.Name, color.Code) : color.Sku.Trim(),
+                     StringComparer.OrdinalIgnoreCase))
+        {
+            if (group.Count() > 1)
+                logger.LogWarning("{count} colors in the database share the SKU {sku}. Their stock is added up", group.Count(), group.Key);
+
+            var left = group.Sum(color => color.StockCount) - orderedQuantities.GetValueOrDefault(group.Key);
+
+            updates.Add(new ProductInventoryRequest
+            {
+                Sku = group.Key,
+                // More can be ordered than we have, but the shop cannot show less than 0
+                Stock = (int)Math.Max(0, Math.Floor(left))
+            });
+        }
+
+        return updates;
+    }
+
+    /// <summary>The SKU to use for colors saved before they had one of their own.</summary>
+    private static string BuildSku(string productName, string colorCode) =>
+        $"{productName.Trim().Replace(' ', '-')}-{colorCode.Trim()}";
+
+    // Only an explicit "false" turns it off, so a missing or mistyped setting cannot update the whole shop
+    private bool IsWhitelistEnabled() =>
+        !string.Equals(configuration[SkuWhitelist.EnabledSetting]?.Trim(), "false", StringComparison.OrdinalIgnoreCase);
+
+    private static string Explain(InventoryItemResponse item) => item.Status == "404"
+        ? "No product with this SKU in the Gomag shop"
+        : item.ErrorMessage ?? $"Gomag answered with code {item.Status}";
+
+    /// <summary>
+    /// Saves the report for the admin page. Never throws: by now the shop may already be updated, and the report is also logged.
+    /// </summary>
+    private async Task SaveRunAsync(string status)
+    {
+        logger.LogInformation("Stock sync result: {status}", status);
+
+        try
+        {
+            db.StockSyncRuns.Add(new StockSyncRun { CreatedAt = DateTime.UtcNow, Status = status });
+            // Not cancelled with the function, so that an interrupted run still leaves a report
+            await db.SaveChangesAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Could not save the result of the stock sync");
         }
     }
 }

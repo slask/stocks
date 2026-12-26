@@ -24,6 +24,7 @@ public class ListProductsEndpoint(StocksDbContext db) : EndpointWithoutRequest<L
                 ColorId = color.Id,
                 ProductName = product.Name,
                 Category = product.Category.ToString(),
+                Sku = color.Sku,
                 ColorCode = color.Code,
                 StockCount = color.StockCount
             })
@@ -35,6 +36,7 @@ public class ListProductsEndpoint(StocksDbContext db) : EndpointWithoutRequest<L
                     ProductId = product.Id,
                     ProductName = product.Name,
                     Category = product.Category.ToString(),
+                    Sku = null,
                     ColorCode = null,
                     StockCount = 0
                 }

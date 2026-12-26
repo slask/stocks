@@ -8,6 +8,7 @@ public class StocksDbContext(DbContextOptions<StocksDbContext> options) : DbCont
     public DbSet<Product> Products { get; set; }
     public DbSet<Order> Orders { get; set; }
     public DbSet<OrderItem> OrderItems { get; set; }
+    public DbSet<StockSyncRun> StockSyncRuns { get; set; }
     
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -39,6 +40,9 @@ public class StocksDbContext(DbContextOptions<StocksDbContext> options) : DbCont
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Code).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.Sku).HasMaxLength(150);
+            // Unique across all products. Any number of colors can still have no SKU
+            entity.HasIndex(e => e.Sku).IsUnique().HasFilter("\"Sku\" IS NOT NULL");
             entity.Property(e => e.StockCount).IsRequired().HasDefaultValue(0);
         });
         
@@ -66,6 +70,14 @@ public class StocksDbContext(DbContextOptions<StocksDbContext> options) : DbCont
                 .WithMany(o => o.Items)
                 .HasForeignKey(oi => oi.OrderId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Configure StockSyncRun entity
+        modelBuilder.Entity<StockSyncRun>(entity =>
+        {
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.CreatedAt).IsRequired();
+            entity.Property(r => r.Status).IsRequired();
         });
     }
 }

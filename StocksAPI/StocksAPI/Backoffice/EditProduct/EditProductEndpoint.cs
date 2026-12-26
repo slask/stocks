@@ -40,6 +40,8 @@ public class EditProductEndpoint(StocksDbContext db, ILogger<EditProductEndpoint
                 return;
             }
 
+            color.Sku = req.Sku!.Trim();
+
             // Add the quantity to existing stock
             var newQuantity = color.StockCount + req.QuantityToAdd;
             logger.LogInformation("Updating stock for ColorId {ColorId}: Existing={Existing}, ToAdd={ToAdd}, New={New}",

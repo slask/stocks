@@ -39,6 +39,7 @@ public class AddColorToProductEndpoint(StocksDbContext db)
         var color = new ProductColor
         {
             Code = req.Code,
+            Sku = req.Sku.Trim(),
             StockCount = req.ExistingQuantity
         };
 

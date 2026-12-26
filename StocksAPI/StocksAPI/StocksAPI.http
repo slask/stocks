@@ -28,6 +28,7 @@ Accept: application/json
 
 {
   "code": "RBLUE001",
+  "sku": "ELITE-RBLUE001",
   "existingQuantity": 50
 }
 

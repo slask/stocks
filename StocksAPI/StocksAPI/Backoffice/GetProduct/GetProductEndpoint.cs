@@ -44,6 +44,7 @@ public class GetProductEndpoint(StocksDbContext db) : Endpoint<GetProductRequest
             {
                 ColorId = c.Id,
                 Code = c.Code,
+                Sku = c.Sku,
                 StockCount = c.StockCount
             }).ToList();
         }
