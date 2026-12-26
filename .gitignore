@@ -407,3 +407,4 @@ StocksAPI/StocksAPI/.DS_Store
 bla
 .github/workflows/.DS_Store
 .DS_Store
+StocksAPI/Stocks.QtySync/local.settings.json
