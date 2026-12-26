@@ -29,11 +29,13 @@ import { createWebHistory, createRouter } from 'vue-router'
 import OrdersView from './components/Orders.vue'
 import AdminView from './components/Admin.vue'
 import HelloView from './components/Hello.vue'
+import StockSyncRunsView from './components/StockSyncRuns.vue'
 
 const routes = [
   { path: '/', component: HelloView },
   { path: '/orders', component: OrdersView },
   { path: '/admin', component: AdminView, meta: { requiresAdmin: true } },
+  { path: '/stock-sync', component: StockSyncRunsView, meta: { requiresAdmin: true } },
 ]
 
 const router = createRouter({

@@ -11,6 +11,7 @@ public class ProductItem
     public Guid? ColorId { get; set; }
     public string ProductName { get; set; }
     public string Category { get; set; }
+    public string? Sku { get; set; }
     public string? ColorCode { get; set; }
     public int StockCount { get; set; }
 }

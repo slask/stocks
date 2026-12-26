@@ -1,4 +1,4 @@
-using StocksAPI.Models;
+using Stocks.Domain.Models;
 
 namespace StocksAPI.Backoffice.CreateProduct;
 

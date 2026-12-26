@@ -1,5 +1,6 @@
 using FastEndpoints;
 using Microsoft.EntityFrameworkCore;
+using Stocks.Data;
 using StocksAPI.Data;
 
 namespace StocksAPI.Backoffice.ListProducts;
@@ -23,6 +24,7 @@ public class ListProductsEndpoint(StocksDbContext db) : EndpointWithoutRequest<L
                 ColorId = color.Id,
                 ProductName = product.Name,
                 Category = product.Category.ToString(),
+                Sku = color.Sku,
                 ColorCode = color.Code,
                 StockCount = color.StockCount
             })
@@ -34,12 +36,13 @@ public class ListProductsEndpoint(StocksDbContext db) : EndpointWithoutRequest<L
                     ProductId = product.Id,
                     ProductName = product.Name,
                     Category = product.Category.ToString(),
+                    Sku = null,
                     ColorCode = null,
                     StockCount = 0
                 }
             }).ToList();
 
-        await SendAsync(new ListProductsResponse
+        await Send.ResponseAsync(new ListProductsResponse
         {
             Items = productItems
         }, cancellation: ct);

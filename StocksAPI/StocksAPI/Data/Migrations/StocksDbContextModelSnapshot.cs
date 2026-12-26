@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using StocksAPI.Data;
+using Stocks.Data;
 
 #nullable disable
 
@@ -17,12 +17,12 @@ namespace StocksAPI.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.3")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("StocksAPI.Models.Order", b =>
+            modelBuilder.Entity("Stocks.Domain.Models.Order", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -45,7 +45,7 @@ namespace StocksAPI.Data.Migrations
                     b.ToTable("Orders");
                 });
 
-            modelBuilder.Entity("StocksAPI.Models.OrderItem", b =>
+            modelBuilder.Entity("Stocks.Domain.Models.OrderItem", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -84,7 +84,7 @@ namespace StocksAPI.Data.Migrations
                     b.ToTable("OrderItems");
                 });
 
-            modelBuilder.Entity("StocksAPI.Models.Product", b =>
+            modelBuilder.Entity("Stocks.Domain.Models.Product", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -105,7 +105,7 @@ namespace StocksAPI.Data.Migrations
                     b.ToTable("Products");
                 });
 
-            modelBuilder.Entity("StocksAPI.Models.ProductColor", b =>
+            modelBuilder.Entity("Stocks.Domain.Models.ProductColor", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -119,6 +119,10 @@ namespace StocksAPI.Data.Migrations
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Sku")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
                     b.Property<int>("StockCount")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -128,12 +132,34 @@ namespace StocksAPI.Data.Migrations
 
                     b.HasIndex("ProductId");
 
+                    b.HasIndex("Sku")
+                        .IsUnique()
+                        .HasFilter("\"Sku\" IS NOT NULL");
+
                     b.ToTable("ProductColor");
                 });
 
-            modelBuilder.Entity("StocksAPI.Models.OrderItem", b =>
+            modelBuilder.Entity("Stocks.Domain.Models.StockSyncRun", b =>
                 {
-                    b.HasOne("StocksAPI.Models.Order", "Order")
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("StockSyncRuns");
+                });
+
+            modelBuilder.Entity("Stocks.Domain.Models.OrderItem", b =>
+                {
+                    b.HasOne("Stocks.Domain.Models.Order", "Order")
                         .WithMany("Items")
                         .HasForeignKey("OrderId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -142,21 +168,21 @@ namespace StocksAPI.Data.Migrations
                     b.Navigation("Order");
                 });
 
-            modelBuilder.Entity("StocksAPI.Models.ProductColor", b =>
+            modelBuilder.Entity("Stocks.Domain.Models.ProductColor", b =>
                 {
-                    b.HasOne("StocksAPI.Models.Product", null)
+                    b.HasOne("Stocks.Domain.Models.Product", null)
                         .WithMany("Colors")
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("StocksAPI.Models.Order", b =>
+            modelBuilder.Entity("Stocks.Domain.Models.Order", b =>
                 {
                     b.Navigation("Items");
                 });
 
-            modelBuilder.Entity("StocksAPI.Models.Product", b =>
+            modelBuilder.Entity("Stocks.Domain.Models.Product", b =>
                 {
                     b.Navigation("Colors");
                 });

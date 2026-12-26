@@ -1,5 +1,6 @@
 using FastEndpoints;
 using Microsoft.EntityFrameworkCore;
+using Stocks.Data;
 using StocksAPI.Data;
 
 namespace StocksAPI.Backoffice.DeleteProduct;
@@ -29,6 +30,6 @@ public class DeleteProductEndpoint(StocksDbContext db) : EndpointWithoutRequest
         db.Products.Remove(product);
         await db.SaveChangesAsync(ct);
 
-        await SendNoContentAsync(ct);
+        await Send.NoContentAsync(ct);
     }
 }

@@ -111,6 +111,7 @@
       <v-navigation-drawer v-model="drawer" :location="undefined" temporary>
         <v-list-item link title="Orders" to="/orders"></v-list-item>
         <v-list-item v-if="isAdmin" link title="Admin" to="/admin"></v-list-item>
+        <v-list-item v-if="isAdmin" link title="Stock Sync" to="/stock-sync"></v-list-item>
       </v-navigation-drawer>
 
       <v-main style="background-color: #dcc0a1">

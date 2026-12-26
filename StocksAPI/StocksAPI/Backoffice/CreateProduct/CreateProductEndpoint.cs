@@ -1,7 +1,8 @@
 using FastEndpoints;
 using Microsoft.EntityFrameworkCore;
+using Stocks.Data;
+using Stocks.Domain.Models;
 using StocksAPI.Data;
-using StocksAPI.Models;
 
 namespace StocksAPI.Backoffice.CreateProduct;
 
@@ -34,7 +35,7 @@ public class CreateProductEndpoint(StocksDbContext db) : Endpoint<CreateProductR
         await db.Products.AddAsync(product, ct);
         await db.SaveChangesAsync(ct);
 
-        await SendAsync(new CreateProductResponse
+        await Send.ResponseAsync(new CreateProductResponse
         {
             Id = product.Id
         }, cancellation: ct);

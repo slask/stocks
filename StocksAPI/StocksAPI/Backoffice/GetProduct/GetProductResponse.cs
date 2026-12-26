@@ -16,5 +16,6 @@ public class ColorInfo
 {
     public Guid ColorId { get; set; }
     public string Code { get; set; }
+    public string? Sku { get; set; }
     public int StockCount { get; set; }
 }

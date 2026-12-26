@@ -1,9 +1,10 @@
 using System.Security.Claims;
 using FastEndpoints;
 using Microsoft.EntityFrameworkCore;
+using Stocks.Data;
+using Stocks.Domain.Models;
 using StocksAPI.Data;
-using StocksAPI.Models;
-using Order = StocksAPI.Models.Order;
+using Order = Stocks.Domain.Models.Order;
 
 namespace StocksAPI.Backoffice.SaveOrder;
 
@@ -108,7 +109,7 @@ public class SaveOrderEndpoint(StocksDbContext db, ILogger<SaveOrderEndpoint> lo
         await db.SaveChangesAsync(ct);
 
         // Return response
-        await SendOkAsync(new SaveOrderResponse
+        await Send.OkAsync(new SaveOrderResponse
         {
             OrderId = order.Id,
             Message = "Order saved successfully and stock updated"

@@ -1,5 +1,6 @@
 using FastEndpoints;
 using Microsoft.EntityFrameworkCore;
+using Stocks.Data;
 using StocksAPI.Data;
 
 namespace StocksAPI.Backoffice.GetProduct;
@@ -25,7 +26,7 @@ public class GetProductEndpoint(StocksDbContext db) : Endpoint<GetProductRequest
 
         if (product == null)
         {
-            await SendNotFoundAsync(ct);
+            await Send.NotFoundAsync(ct);
             return;
         }
 
@@ -43,10 +44,11 @@ public class GetProductEndpoint(StocksDbContext db) : Endpoint<GetProductRequest
             {
                 ColorId = c.Id,
                 Code = c.Code,
+                Sku = c.Sku,
                 StockCount = c.StockCount
             }).ToList();
         }
 
-        await SendAsync(response, cancellation: ct);
+        await Send.ResponseAsync(response, cancellation: ct);
     }
 }

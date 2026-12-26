@@ -1,5 +1,6 @@
 using FastEndpoints;
 using Microsoft.EntityFrameworkCore;
+using Stocks.Data;
 using StocksAPI.Data;
 
 namespace StocksAPI.Backoffice.EditProduct;
@@ -20,12 +21,13 @@ public class EditProductEndpoint(StocksDbContext db, ILogger<EditProductEndpoint
 
         if (product == null)
         {
-            await SendNotFoundAsync(ct);
+            await Send.NotFoundAsync(ct);
             return;
         }
 
         product.Name = req.Name;
         product.Category = req.Category;
+        
         
         // Handle stock quantity update if ColorId is provided
         if (req.ColorId.HasValue)
@@ -37,6 +39,8 @@ public class EditProductEndpoint(StocksDbContext db, ILogger<EditProductEndpoint
                 ThrowError("Color not found for this product.");
                 return;
             }
+
+            color.Sku = req.Sku!.Trim();
 
             // Add the quantity to existing stock
             var newQuantity = color.StockCount + req.QuantityToAdd;
@@ -50,7 +54,7 @@ public class EditProductEndpoint(StocksDbContext db, ILogger<EditProductEndpoint
 
         await db.SaveChangesAsync(ct);
 
-        await SendAsync(new EditProductResponse
+        await Send.ResponseAsync(new EditProductResponse
         {
             Id = product.Id,
             Name = product.Name,

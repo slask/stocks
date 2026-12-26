@@ -5,6 +5,7 @@ interface ProductItem {
   colorId: string
   productName: string
   category: ProductType
+  sku: string | null
   colorCode: string
   stockCount: number
 }

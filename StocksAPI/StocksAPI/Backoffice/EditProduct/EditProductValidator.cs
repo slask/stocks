@@ -1,6 +1,8 @@
 using FastEndpoints;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Stocks.Data;
+using Stocks.Domain.Models;
 using StocksAPI.Data;
 
 namespace StocksAPI.Backoffice.EditProduct;
@@ -29,5 +31,20 @@ public class EditProductValidator : Validator<EditProductRequest>
         RuleFor(x => x.Category)
             .IsInEnum()
             .WithMessage("Invalid product category");
+
+        RuleFor(x => x.Sku)
+            .Cascade(CascadeMode.Stop)
+            .NotEmpty()
+            .WithMessage("SKU is required")
+            .MaximumLength(150)
+            .WithMessage("SKU cannot exceed 150 characters")
+            .MustAsync(async (request, sku, ct) =>
+            {
+                var db = Resolve<StocksDbContext>();
+                return !await db.Set<ProductColor>()
+                    .AnyAsync(c => c.Sku != null && c.Sku.ToLower() == sku!.Trim().ToLower() && c.Id != request.ColorId, ct);
+            })
+            .WithMessage(x => $"SKU '{x.Sku!.Trim()}' is already used by another color")
+            .When(x => x.ColorId.HasValue);
     }
 }

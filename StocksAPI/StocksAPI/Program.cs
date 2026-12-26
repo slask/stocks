@@ -3,6 +3,7 @@ using FastEndpoints;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Stocks.Data;
 using StocksAPI.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -47,7 +48,9 @@ builder.Services.AddDbContext<StocksDbContext>(options =>
 {
     var connectionString = builder.Configuration["DB_CONNECTION_STRING"] ?? throw new InvalidOperationException("Connection string not found.");
 
-    options.UseNpgsql(connectionString);
+    // The DbContext lives in Stocks.Data, but the migrations stay in this project
+    options.UseNpgsql(connectionString,
+        npgsql => npgsql.MigrationsAssembly(typeof(Program).Assembly.GetName().Name));
     options.EnableDetailedErrors();
     options.EnableSensitiveDataLogging();
 });

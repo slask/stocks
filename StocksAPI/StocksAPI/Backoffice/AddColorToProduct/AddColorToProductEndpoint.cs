@@ -1,7 +1,8 @@
 using FastEndpoints;
 using Microsoft.EntityFrameworkCore;
+using Stocks.Data;
+using Stocks.Domain.Models;
 using StocksAPI.Data;
-using StocksAPI.Models;
 
 namespace StocksAPI.Backoffice.AddColorToProduct;
 
@@ -38,13 +39,14 @@ public class AddColorToProductEndpoint(StocksDbContext db)
         var color = new ProductColor
         {
             Code = req.Code,
+            Sku = req.Sku.Trim(),
             StockCount = req.ExistingQuantity
         };
 
         product.Colors.Add(color);
         await db.SaveChangesAsync(ct);
 
-        await SendAsync(new AddColorToProductResponse
+        await Send.ResponseAsync(new AddColorToProductResponse
         {
             ColorId = color.Id
         }, cancellation: ct);

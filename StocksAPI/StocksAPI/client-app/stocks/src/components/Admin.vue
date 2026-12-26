@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { ref, onMounted } from 'vue'
+  import { ref, watch, onMounted } from 'vue'
   import { useApi } from '../api'
   import type ProductItem from '../models/ProductItem'
   import { ProductType, getProductTypeDisplayName } from '../models/ProductType'
@@ -31,14 +31,20 @@
   const newColor = ref({
     productId: '',
     colorCode: '',
+    sku: '',
     stockCount: null,
   })
+
+  // Once the user types their own SKU it is no longer replaced by the suggestion
+  const skuEdited = ref(false)
 
   const editProduct = ref({
     id: '',
     name: '',
     category: ProductType.KnittingThreads as ProductType,
     colorId: '',
+    sku: '',
+    hasSavedSku: false,
     quantityToAdd: null,
     hasColor: false,
     currentStock: 0,
@@ -52,6 +58,11 @@
   ]
 
   const colorRules = [(v: string) => !!v || 'Color code is required']
+
+  const skuRules = [
+    (v: string) => !!v?.trim() || 'SKU is required',
+    (v: string) => v.length <= 150 || 'SKU must be less than 150 characters',
+  ]
 
   const stockRules = [
     (v: number | null) => (v !== null && v !== undefined) || 'Stock count is required',
@@ -80,6 +91,11 @@
     {
       title: 'Category',
       key: 'category',
+      sortable: true,
+    },
+    {
+      title: 'SKU',
+      key: 'sku',
       sortable: true,
     },
     {
@@ -155,6 +171,8 @@
         ' ' +
         item?.columns.category.toLowerCase() +
         ' ' +
+        (item?.columns.sku ?? '').toLowerCase() +
+        ' ' +
         item?.columns.colorCode?.toLowerCase() ||
       value.toString().toLowerCase() ||
       ''
@@ -169,6 +187,23 @@
     return { color: '#21603D', text: 'In Stock' }
   }
 
+  // Same rule as the stock sync uses for colors without a SKU: "ABC DEF" with color 022 becomes "ABC-DEF-022"
+  const suggestSku = (productName: string, colorCode: string) =>
+    productName && colorCode ? `${productName.trim().replace(/ /g, '-')}-${colorCode.trim()}` : ''
+
+  watch([() => newColor.value.productId, () => newColor.value.colorCode], ([productId, colorCode]) => {
+    if (skuEdited.value) return
+    const productName = uniqueProducts.value.find(product => product.value === productId)?.title ?? ''
+    newColor.value.sku = suggestSku(productName, colorCode)
+  })
+
+  // The first validation message from the backend, whichever field it is about
+  const getErrorMessage = (error: any, fallback: string): string =>
+    Object.values(error.response?.data?.errors ?? {}).flat()[0] ||
+    error.response?.data?.message ||
+    error.message ||
+    fallback
+
   const openAddDialog = () => {
     // Reset form
     newProduct.value = {
@@ -180,9 +215,11 @@
 
   const openAddColorDialog = () => {
     // Reset form
+    skuEdited.value = false
     newColor.value = {
       productId: '',
       colorCode: '',
+      sku: '',
       stockCount: null,
     }
     colorDialog.value = true
@@ -244,6 +281,11 @@
       return
     }
 
+    if (!newColor.value.sku.trim()) {
+      showNotification('SKU is required', 'error')
+      return
+    }
+
     if (newColor.value.stockCount === null || newColor.value.stockCount < 0) {
       showNotification('Stock count must be 0 or greater', 'error')
       return
@@ -253,15 +295,18 @@
     try {
       const response = await apiPost(`/api/product/${newColor.value.productId}/colors`, {
         code: newColor.value.colorCode,
+        sku: newColor.value.sku.trim(),
         existingQuantity: newColor.value.stockCount,
       })
       console.log('Save Color variant response:', response.data)
       showNotification('Color variant saved successfully!', 'success')
 
-      // Clear only color and stock fields, keep product selected
+      // Clear only color, SKU and stock fields, keep product selected
+      skuEdited.value = false
       newColor.value = {
         productId: newColor.value.productId,
         colorCode: '',
+        sku: '',
         stockCount: null,
       }
 
@@ -272,12 +317,7 @@
         showNotification('You do not have permission to add color variants.', 'error')
         return
       }
-      const errorMessage =
-        error.response?.data?.errors.generalErrors[0] ||
-        error.response?.data?.message ||
-        error.message ||
-        'Failed to save color variant'
-      showNotification(`Error: ${errorMessage}`, 'error')
+      showNotification(`Error: ${getErrorMessage(error, 'Failed to save color variant')}`, 'error')
     } finally {
       savingColor.value = false
     }
@@ -298,6 +338,8 @@
       name: product.productName,
       category: product.category as ProductType,
       colorId: hasColor ? product.colorId : '',
+      sku: product.sku || suggestSku(product.productName, product.colorCode),
+      hasSavedSku: !!product.sku,
       quantityToAdd: null,
       hasColor: hasColor,
       currentStock: product.stockCount,
@@ -313,6 +355,11 @@
     // Validate form
     if (editProduct.value.name.length < 2 || editProduct.value.name.length > 100) {
       showNotification('Product name must be between 2 and 100 characters', 'error')
+      return
+    }
+
+    if (editProduct.value.hasColor && !editProduct.value.sku.trim()) {
+      showNotification('SKU is required', 'error')
       return
     }
 
@@ -335,6 +382,7 @@
       // Add color-related fields if product has color
       if (editProduct.value.hasColor) {
         requestData.colorId = editProduct.value.colorId
+        requestData.sku = editProduct.value.sku.trim()
         requestData.quantityToAdd = editProduct.value.quantityToAdd
       }
 
@@ -346,12 +394,7 @@
       // Refresh the list
       await fetchProducts()
     } catch (error: any) {
-      const errorMessage =
-        error.response?.data?.errors.name[0] ||
-        error.response?.data?.message ||
-        error.message ||
-        'Failed to update product'
-      showNotification(`Error: ${errorMessage}`, 'error')
+      showNotification(`Error: ${getErrorMessage(error, 'Failed to update product')}`, 'error')
       console.error('Error updating product:', error)
     } finally {
       savingEdit.value = false
@@ -665,6 +708,21 @@
                   placeholder="Enter initial stock count"
                 ></v-number-input>
               </v-col>
+
+              <v-col cols="12">
+                <v-text-field
+                  v-model="newColor.sku"
+                  label="SKU"
+                  placeholder="Enter the SKU used in the Gomag shop"
+                  variant="outlined"
+                  :rules="skuRules"
+                  maxlength="150"
+                  hint="Suggested from the product name and color code. Change it if the shop uses another SKU."
+                  persistent-hint
+                  required
+                  @update:model-value="value => (skuEdited = !!value)"
+                ></v-text-field>
+              </v-col>
             </v-row>
           </v-form>
         </v-card-text>
@@ -715,6 +773,25 @@
                   variant="outlined"
                   required
                 ></v-select>
+              </v-col>
+
+              <!-- SKU Field - only show if product has color -->
+              <v-col v-if="editProduct.hasColor" cols="12">
+                <v-text-field
+                  v-model="editProduct.sku"
+                  label="SKU"
+                  placeholder="Enter the SKU used in the Gomag shop"
+                  variant="outlined"
+                  :rules="skuRules"
+                  maxlength="150"
+                  :hint="
+                    editProduct.hasSavedSku
+                      ? ''
+                      : 'No SKU was saved yet. This one is suggested from the product name and color code.'
+                  "
+                  persistent-hint
+                  required
+                ></v-text-field>
               </v-col>
 
               <!-- Stock Adjustment Field - only show if product has color -->
