@@ -10,7 +10,7 @@ public static class SkuWhitelist
 
     private static readonly HashSet<string> Skus = new(StringComparer.OrdinalIgnoreCase)
     {
-        "MACRAME-161","MERINO DE LUXE-033","NORDIC650"
+        "ALLEGRO-PLUS-702","MERINO DE LUXE-098","CAMELIA-NEW-423"
         // Add the SKUs here, written exactly as in Gomag
     };
 

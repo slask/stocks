@@ -40,7 +40,8 @@ public class AddColorToProductEndpoint(StocksDbContext db)
         {
             Code = req.Code,
             Sku = req.Sku.Trim(),
-            StockCount = req.ExistingQuantity
+            StockCount = req.ExistingQuantity,
+            IsSyncable = req.IsSyncable
         };
 
         product.Colors.Add(color);

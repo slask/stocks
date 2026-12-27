@@ -41,6 +41,7 @@ public class EditProductEndpoint(StocksDbContext db, ILogger<EditProductEndpoint
             }
 
             color.Sku = req.Sku!.Trim();
+            color.IsSyncable = req.IsSyncable ?? color.IsSyncable;
 
             // Add the quantity to existing stock
             var newQuantity = color.StockCount + req.QuantityToAdd;

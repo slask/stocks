@@ -44,6 +44,8 @@ public class StocksDbContext(DbContextOptions<StocksDbContext> options) : DbCont
             // Unique across all products. Any number of colors can still have no SKU
             entity.HasIndex(e => e.Sku).IsUnique().HasFilter("\"Sku\" IS NOT NULL");
             entity.Property(e => e.StockCount).IsRequired().HasDefaultValue(0);
+            // The sentinel makes EF save an unchecked box as false instead of applying the database default
+            entity.Property(e => e.IsSyncable).IsRequired().HasDefaultValue(true).HasSentinel(true);
         });
         
         // Configure Order entity

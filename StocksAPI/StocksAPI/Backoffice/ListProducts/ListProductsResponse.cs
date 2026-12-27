@@ -14,4 +14,5 @@ public class ProductItem
     public string? Sku { get; set; }
     public string? ColorCode { get; set; }
     public int StockCount { get; set; }
+    public bool IsSyncable { get; set; }
 }

@@ -9,4 +9,5 @@ public class AddColorToProductRequest
     public string Code { get; set; }
     public string Sku { get; set; }
     public int ExistingQuantity { get; set; }
+    public bool IsSyncable { get; set; } = true;
 }

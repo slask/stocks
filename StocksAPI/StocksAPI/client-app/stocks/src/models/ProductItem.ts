@@ -8,6 +8,7 @@ interface ProductItem {
   sku: string | null
   colorCode: string
   stockCount: number
+  isSyncable: boolean
 }
 
 export type { ProductItem as default }

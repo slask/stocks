@@ -23,7 +23,7 @@ public static class SyncReport
         Technical details: {reason}
         """;
 
-    public static string NoProducts() => "There was nothing to update: the database has no products with colors.";
+    public static string NoProducts() => "There was nothing to update: no product color has both a SKU and sync turned on.";
 
     public static string NothingWhitelisted(int total) =>
         $"Nothing was sent to Gomag: the whitelist is on and none of the products are on it ({Number(total)} skipped).";
@@ -50,6 +50,14 @@ public static class SyncReport
         }
 
         return report.ToString();
+    }
+
+    /// <summary>Adds the total run time at the end, so the first line stays the summary.</summary>
+    public static string WithDuration(string report, TimeSpan duration)
+    {
+        var seconds = duration.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture);
+
+        return $"{report}{Environment.NewLine}{Environment.NewLine}Total run time: {seconds} seconds";
     }
 
     private static string Number(int value) => value.ToString("N0", CultureInfo.InvariantCulture);

@@ -18,4 +18,5 @@ public class ColorInfo
     public string Code { get; set; }
     public string? Sku { get; set; }
     public int StockCount { get; set; }
+    public bool IsSyncable { get; set; }
 }

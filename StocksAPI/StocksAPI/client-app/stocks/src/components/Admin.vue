@@ -33,6 +33,7 @@
     colorCode: '',
     sku: '',
     stockCount: null,
+    isSyncable: true,
   })
 
   // Once the user types their own SKU it is no longer replaced by the suggestion
@@ -48,6 +49,7 @@
     quantityToAdd: null,
     hasColor: false,
     currentStock: 0,
+    isSyncable: true,
   })
 
   // Form validation rules
@@ -109,6 +111,12 @@
       key: 'stockCount',
       sortable: true,
       width: '100px',
+    },
+    {
+      title: 'Sync',
+      key: 'isSyncable',
+      sortable: true,
+      width: '80px',
     },
     {
       title: 'Actions',
@@ -187,7 +195,7 @@
     return { color: '#21603D', text: 'In Stock' }
   }
 
-  // Same rule as the stock sync uses for colors without a SKU: "ABC DEF" with color 022 becomes "ABC-DEF-022"
+  // Suggested SKU format: "ABC DEF" with color 022 becomes "ABC-DEF-022"
   const suggestSku = (productName: string, colorCode: string) =>
     productName && colorCode ? `${productName.trim().replace(/ /g, '-')}-${colorCode.trim()}` : ''
 
@@ -221,6 +229,7 @@
       colorCode: '',
       sku: '',
       stockCount: null,
+      isSyncable: true,
     }
     colorDialog.value = true
   }
@@ -297,6 +306,7 @@
         code: newColor.value.colorCode,
         sku: newColor.value.sku.trim(),
         existingQuantity: newColor.value.stockCount,
+        isSyncable: newColor.value.isSyncable,
       })
       console.log('Save Color variant response:', response.data)
       showNotification('Color variant saved successfully!', 'success')
@@ -308,6 +318,7 @@
         colorCode: '',
         sku: '',
         stockCount: null,
+        isSyncable: true,
       }
 
       await fetchProducts()
@@ -343,6 +354,7 @@
       quantityToAdd: null,
       hasColor: hasColor,
       currentStock: product.stockCount,
+      isSyncable: hasColor ? product.isSyncable : true,
     }
     editDialog.value = true
   }
@@ -384,6 +396,7 @@
         requestData.colorId = editProduct.value.colorId
         requestData.sku = editProduct.value.sku.trim()
         requestData.quantityToAdd = editProduct.value.quantityToAdd
+        requestData.isSyncable = editProduct.value.isSyncable
       }
 
       const response = await apiPut(`/api/product/${editProduct.value.id}`, requestData)
@@ -398,6 +411,35 @@
       console.error('Error updating product:', error)
     } finally {
       savingEdit.value = false
+    }
+  }
+
+  // Colors whose sync checkbox is being saved, so it cannot be clicked again in the meantime
+  const togglingSync = ref(new Set<string>())
+
+  const toggleSync = async (product: ProductItem, isSyncable: boolean) => {
+    const { productId, colorId } = product
+    // The list may be fetched again while saving, so the row is looked up each time
+    const setChecked = (value: boolean) => {
+      const row = products.value.find(row => row.colorId === colorId)
+      if (row) row.isSyncable = value
+    }
+
+    togglingSync.value.add(colorId)
+    setChecked(isSyncable)
+    try {
+      await apiPut(`/api/product/${productId}/colors/${colorId}/syncable`, { isSyncable })
+      showNotification(isSyncable ? 'Color added to the sync' : 'Color removed from the sync', 'success')
+    } catch (error: any) {
+      console.error('Error changing sync status:', error)
+      setChecked(!isSyncable)
+      if (error.response?.status === 403) {
+        showNotification('You do not have permission to change the sync status.', 'error')
+        return
+      }
+      showNotification(`Error: ${getErrorMessage(error, 'Failed to change the sync status')}`, 'error')
+    } finally {
+      togglingSync.value.delete(colorId)
     }
   }
 
@@ -580,6 +622,18 @@
                 </div>
               </template>
 
+              <!-- Sync checkbox, only for colors since those are what gets synced -->
+              <template v-slot:item.isSyncable="{ item }">
+                <v-checkbox-btn
+                  v-if="itemHasColor(item)"
+                  :model-value="item.isSyncable"
+                  :disabled="togglingSync.has(item.colorId)"
+                  :aria-label="`Sync ${item.productName} ${item.colorCode}`"
+                  color="#021828"
+                  @update:model-value="value => toggleSync(item, !!value)"
+                ></v-checkbox-btn>
+              </template>
+
               <!-- Actions slot -->
               <template v-slot:item.actions="{ item }">
                 <v-btn
@@ -723,6 +777,15 @@
                   @update:model-value="value => (skuEdited = !!value)"
                 ></v-text-field>
               </v-col>
+
+              <v-col cols="12">
+                <v-checkbox
+                  v-model="newColor.isSyncable"
+                  label="Sync stock to the Gomag shop"
+                  color="#021828"
+                  hide-details
+                ></v-checkbox>
+              </v-col>
             </v-row>
           </v-form>
         </v-card-text>
@@ -792,6 +855,15 @@
                   persistent-hint
                   required
                 ></v-text-field>
+              </v-col>
+
+              <v-col v-if="editProduct.hasColor" cols="12">
+                <v-checkbox
+                  v-model="editProduct.isSyncable"
+                  label="Sync stock to the Gomag shop"
+                  color="#021828"
+                  hide-details
+                ></v-checkbox>
               </v-col>
 
               <!-- Stock Adjustment Field - only show if product has color -->

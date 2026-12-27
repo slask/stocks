@@ -15,4 +15,7 @@ public class EditProductRequest
     public string? Sku { get; set; }
     
     public int QuantityToAdd { get; set; }
+
+    /// <summary>Left unchanged when not sent.</summary>
+    public bool? IsSyncable { get; set; }
 }

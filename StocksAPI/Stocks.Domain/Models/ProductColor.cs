@@ -13,4 +13,7 @@ public class ProductColor
     public string? Sku { get; set; }
 
     public int StockCount { get; set; }
+
+    /// <summary>Whether the nightly sync sends this color's stock to the Gomag shop.</summary>
+    public bool IsSyncable { get; set; } = true;
 }

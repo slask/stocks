@@ -45,7 +45,8 @@ public class GetProductEndpoint(StocksDbContext db) : Endpoint<GetProductRequest
                 ColorId = c.Id,
                 Code = c.Code,
                 Sku = c.Sku,
-                StockCount = c.StockCount
+                StockCount = c.StockCount,
+                IsSyncable = c.IsSyncable
             }).ToList();
         }
 

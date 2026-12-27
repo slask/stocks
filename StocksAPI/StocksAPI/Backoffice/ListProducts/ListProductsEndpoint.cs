@@ -26,7 +26,8 @@ public class ListProductsEndpoint(StocksDbContext db) : EndpointWithoutRequest<L
                 Category = product.Category.ToString(),
                 Sku = color.Sku,
                 ColorCode = color.Code,
-                StockCount = color.StockCount
+                StockCount = color.StockCount,
+                IsSyncable = color.IsSyncable
             })
             : new List<ProductItem>
             {

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -12,7 +13,10 @@ namespace Stocks.QtySync;
 
 /// <summary>Sends the stock from our database to the Gomag shop every night. Nothing is copied the other way.</summary>
 public class SyncStocks(
-    ILogger<SyncStocks> logger, StocksDbContext db, GomagApiClient apiClient, IConfiguration configuration)
+    ILogger<SyncStocks> logger,
+    StocksDbContext db,
+    GomagApiClient apiClient,
+    IConfiguration configuration)
 {
     private const string NewOrderStatusId = "1";
 
@@ -20,18 +24,20 @@ public class SyncStocks(
     private static readonly TimeZoneInfo ShopTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
 
     [Function("SyncStocks")]
+    //public async Task Run([TimerTrigger("0 */1 * * * *")] TimerInfo myTimer, CancellationToken cancellationToken)
     public async Task Run([TimerTrigger("0 30 23 * * *")] TimerInfo myTimer, CancellationToken cancellationToken)
     {
+        var startedAt = Stopwatch.GetTimestamp();
         logger.LogInformation("Stock sync started");
 
         try
         {
-            await SaveRunAsync(await SyncAsync(cancellationToken));
+            await SaveRunAsync(await SyncAsync(cancellationToken), startedAt);
         }
         catch (Exception exception)
         {
             logger.LogError(exception, "Stock sync stopped before it finished");
-            await SaveRunAsync(SyncReport.Stopped(exception.Message));
+            await SaveRunAsync(SyncReport.Stopped(exception.Message), startedAt);
             throw;
         }
 
@@ -112,18 +118,21 @@ public class SyncStocks(
 
     /// <summary>One update per product and color, with the stock left after the new orders.</summary>
     private async Task<List<ProductInventoryRequest>> BuildStockUpdatesAsync(
-        Dictionary<string, decimal> orderedQuantities, CancellationToken cancellationToken)
+        Dictionary<string, decimal> orderedQuantities,
+        CancellationToken cancellationToken)
     {
-        var colors = await db.Products
-            .SelectMany(product => product.Colors, (product, color) => new { product.Name, color.Code, color.Sku, color.StockCount })
-            .ToListAsync(cancellationToken);
+        // Only colors marked for sync are sent. Those without a SKU cannot be matched to a shop product
+        var colors = (await db.Products
+                .SelectMany(product => product.Colors, (product, color) => new { color.Sku, color.StockCount, color.IsSyncable })
+                .Where(color => color.IsSyncable)
+                .ToListAsync(cancellationToken))
+            .Where(color => !string.IsNullOrWhiteSpace(color.Sku))
+            .ToList();
 
         var updates = new List<ProductInventoryRequest>();
 
-        // Saved SKUs are unique, but one built for a color without a SKU can still match another color
-        foreach (var group in colors.GroupBy(
-                     color => string.IsNullOrWhiteSpace(color.Sku) ? BuildSku(color.Name, color.Code) : color.Sku.Trim(),
-                     StringComparer.OrdinalIgnoreCase))
+        // SKUs that differ only by case or surrounding spaces are the same product in the shop
+        foreach (var group in colors.GroupBy(color => color.Sku!.Trim(), StringComparer.OrdinalIgnoreCase))
         {
             if (group.Count() > 1)
                 logger.LogWarning("{count} colors in the database share the SKU {sku}. Their stock is added up", group.Count(), group.Key);
@@ -141,10 +150,6 @@ public class SyncStocks(
         return updates;
     }
 
-    /// <summary>The SKU to use for colors saved before they had one of their own.</summary>
-    private static string BuildSku(string productName, string colorCode) =>
-        $"{productName.Trim().Replace(' ', '-')}-{colorCode.Trim()}";
-
     // Only an explicit "false" turns it off, so a missing or mistyped setting cannot update the whole shop
     private bool IsWhitelistEnabled() =>
         !string.Equals(configuration[SkuWhitelist.EnabledSetting]?.Trim(), "false", StringComparison.OrdinalIgnoreCase);
@@ -156,8 +161,9 @@ public class SyncStocks(
     /// <summary>
     /// Saves the report for the admin page. Never throws: by now the shop may already be updated, and the report is also logged.
     /// </summary>
-    private async Task SaveRunAsync(string status)
+    private async Task SaveRunAsync(string report, long startedAt)
     {
+        var status = SyncReport.WithDuration(report, Stopwatch.GetElapsedTime(startedAt));
         logger.LogInformation("Stock sync result: {status}", status);
 
         try
