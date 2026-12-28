@@ -127,10 +127,14 @@
   ] as const
 
   // Get ProductType values for dropdown
-  const productTypes = Object.values(ProductType).map(type => ({
-    value: type,
-    title: getProductTypeDisplayName(type),
-  }))
+  const byTitle = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title)
+
+  const productTypes = Object.values(ProductType)
+    .map(type => ({
+      value: type,
+      title: getProductTypeDisplayName(type),
+    }))
+    .sort(byTitle)
 
   // Get unique products for color dropdown
   const uniqueProducts = ref<Array<{ value: string; title: string }>>([])
@@ -145,7 +149,7 @@
         })
       }
     })
-    uniqueProducts.value = Array.from(productMap.values())
+    uniqueProducts.value = Array.from(productMap.values()).sort(byTitle)
   }
 
   const fetchProducts = async () => {
