@@ -1,4 +1,4 @@
-namespace Stocks.QtySync.Gomag.Requests;
+namespace Stocks.GomagAPI.Requests;
 
 /// <summary>Filters for listing products. All are optional.</summary>
 public record ListProductsRequest

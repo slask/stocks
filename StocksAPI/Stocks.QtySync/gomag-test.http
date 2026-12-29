@@ -24,11 +24,15 @@ GET {{host}}/products?allPages=true
 X-Test-Key: {{testKey}}
 
 ### Orders, first page (contains customer data)
-GET {{host}}/orders
+GET {{host}}/orders?statusId=1
+X-Test-Key: {{testKey}}
+
+### New orders of the last 7 days, all pages: what the nightly sync and "Generate from shop" use (contains customer data)
+GET {{host}}/orders/new
 X-Test-Key: {{testKey}}
 
 ### Orders in a date range
-GET {{host}}/orders?startDate=2026-12-01&endDate=2026-12-24
+GET {{host}}/orders?startDate=2026-12-01&endDate=2026-12-29
 X-Test-Key: {{testKey}}
 
 ### Update stock. WARNING: this changes the real shop. Replace YOUR-SKU before sending.

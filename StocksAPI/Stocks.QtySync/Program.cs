@@ -6,7 +6,7 @@ using Microsoft.Azure.Functions.Worker.OpenTelemetry;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using OpenTelemetry;
-using Stocks.QtySync;
+using Stocks.GomagAPI;
 using Stocks.Data;
 
 var builder = FunctionsApplication.CreateBuilder(args);
@@ -28,6 +28,6 @@ builder.Services.AddDbContext<StocksDbContext>(options =>
     options.UseNpgsql(connectionString);
 });
 
-builder.Services.AddExternalApiClient(builder.Configuration);
+builder.Services.AddGomagApiClient(builder.Configuration);
 
 builder.Build().Run();

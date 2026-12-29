@@ -1,8 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
-using Stocks.QtySync.Gomag.Responses;
+using Stocks.GomagAPI.Responses;
 
-namespace Stocks.QtySync.Gomag;
+namespace Stocks.GomagAPI;
 
 /// <summary>
 /// Outcome of a call to the Gomag API.

@@ -4,11 +4,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
 using Polly;
 
-namespace Stocks.QtySync;
+namespace Stocks.GomagAPI;
 
 public static class GomagApiClientRegistration
 {
-    public static IServiceCollection AddExternalApiClient(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddGomagApiClient(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddHttpClient<GomagApiClient>(client =>
             {
@@ -21,7 +21,7 @@ public static class GomagApiClientRegistration
                 client.DefaultRequestHeaders.Add("ApiKey", apiKey);
                 client.DefaultRequestHeaders.Add("ApiShop", apiUsername);
                 // Gomag asks for a User-Agent and HttpClient does not send one by default
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("Stocks.QtySync/1.0");
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("Stocks.GomagAPI/1.0");
 
                 // HttpClient.Timeout would cover all attempts together, so the timeout is set per attempt below
                 client.Timeout = Timeout.InfiniteTimeSpan;

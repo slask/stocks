@@ -13,6 +13,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Stocks.Domain", "Stocks.Dom
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Stocks.Data", "Stocks.Data\Stocks.Data.csproj", "{0BB9312E-958F-4FB5-AFA9-C4D300BDF8E2}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Stocks.GomagAPI", "Stocks.GomagAPI\Stocks.GomagAPI.csproj", "{D3B521AD-3AC5-42E7-98EE-D815357D4EEF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -73,6 +75,18 @@ Global
 		{0BB9312E-958F-4FB5-AFA9-C4D300BDF8E2}.Release|x64.Build.0 = Release|Any CPU
 		{0BB9312E-958F-4FB5-AFA9-C4D300BDF8E2}.Release|x86.ActiveCfg = Release|Any CPU
 		{0BB9312E-958F-4FB5-AFA9-C4D300BDF8E2}.Release|x86.Build.0 = Release|Any CPU
+		{D3B521AD-3AC5-42E7-98EE-D815357D4EEF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D3B521AD-3AC5-42E7-98EE-D815357D4EEF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D3B521AD-3AC5-42E7-98EE-D815357D4EEF}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{D3B521AD-3AC5-42E7-98EE-D815357D4EEF}.Debug|x64.Build.0 = Debug|Any CPU
+		{D3B521AD-3AC5-42E7-98EE-D815357D4EEF}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{D3B521AD-3AC5-42E7-98EE-D815357D4EEF}.Debug|x86.Build.0 = Debug|Any CPU
+		{D3B521AD-3AC5-42E7-98EE-D815357D4EEF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D3B521AD-3AC5-42E7-98EE-D815357D4EEF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D3B521AD-3AC5-42E7-98EE-D815357D4EEF}.Release|x64.ActiveCfg = Release|Any CPU
+		{D3B521AD-3AC5-42E7-98EE-D815357D4EEF}.Release|x64.Build.0 = Release|Any CPU
+		{D3B521AD-3AC5-42E7-98EE-D815357D4EEF}.Release|x86.ActiveCfg = Release|Any CPU
+		{D3B521AD-3AC5-42E7-98EE-D815357D4EEF}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

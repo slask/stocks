@@ -5,8 +5,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.Functions.Worker;
-using Stocks.QtySync.Gomag;
-using Stocks.QtySync.Gomag.Requests;
+using Stocks.GomagAPI;
+using Stocks.GomagAPI.Requests;
 
 namespace Stocks.QtySync.Testing;
 
@@ -83,6 +83,18 @@ public class GomagTestFunctions(GomagApiClient apiClient)
         }
 
         return Respond(await apiClient.ListOrdersAsync(filters, allPages, cancellationToken), raw);
+    }
+
+    /// <summary>The same orders the nightly sync and "Generate from shop" use.</summary>
+    [Function("TestGomagNewOrders")]
+    public async Task<IActionResult> NewOrders(
+        [HttpTrigger(AuthorizationLevel.Function, "get", Route = "test/gomag/orders/new")] HttpRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (LocalRequest.Refusal(request) is { } refusal)
+            return refusal;
+
+        return Respond(await apiClient.ListNewOrdersAsync(cancellationToken), raw: false);
     }
 
     /// <summary>This one changes prices and stock in the real shop.</summary>

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Stocks.Data;
+using Stocks.GomagAPI;
 using StocksAPI.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -55,6 +56,8 @@ builder.Services.AddDbContext<StocksDbContext>(options =>
     options.EnableSensitiveDataLogging();
 });
 
+
+builder.Services.AddGomagApiClient(builder.Configuration);
 
 builder.Services.AddSpaStaticFiles(options => { options.RootPath = "client-app/stocks/dist"; });
 

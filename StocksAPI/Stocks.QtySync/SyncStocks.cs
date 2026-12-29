@@ -5,9 +5,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Stocks.Data;
 using Stocks.Domain.Models;
-using Stocks.QtySync.Gomag;
-using Stocks.QtySync.Gomag.Requests;
-using Stocks.QtySync.Gomag.Responses;
+using Stocks.GomagAPI;
+using Stocks.GomagAPI.Requests;
+using Stocks.GomagAPI.Responses;
 
 namespace Stocks.QtySync;
 
@@ -18,11 +18,6 @@ public class SyncStocks(
     GomagApiClient apiClient,
     IConfiguration configuration)
 {
-    private const string NewOrderStatusId = "1";
-
-    // Gomag sends order dates without an offset. The shop is Romanian, so they are read as Romanian time.
-    private static readonly TimeZoneInfo ShopTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
-
     [Function("SyncStocks")]
     //public async Task Run([TimerTrigger("0 */1 * * * *")] TimerInfo myTimer, CancellationToken cancellationToken)
     public async Task Run([TimerTrigger("0 30 23 * * *")] TimerInfo myTimer, CancellationToken cancellationToken)
@@ -49,7 +44,7 @@ public class SyncStocks(
     private async Task<string> SyncAsync(CancellationToken cancellationToken)
     {
         // Without the orders we would put already sold items back on sale, so nothing is sent when they are missing
-        var orders = await ListNewOrdersAsync(cancellationToken);
+        var orders = await apiClient.ListNewOrdersAsync(cancellationToken);
         if (!orders.IsSuccess)
         {
             logger.LogError(orders.Exception, "Could not list Gomag orders. Status {statusCode}: {errorMessage}",
@@ -57,7 +52,7 @@ public class SyncStocks(
             return SyncReport.OrdersNotRead(orders.ErrorMessage);
         }
 
-        var orderedQuantities = SumQuantitiesBySku(orders.Value.Orders);
+        var orderedQuantities = orders.Value.Orders.SumQuantitiesBySku();
         var products = await BuildStockUpdatesAsync(orderedQuantities, cancellationToken);
         logger.LogInformation("Prepared {productCount} products. New orders: {orderCount}, with {skuCount} different SKUs",
             products.Count, orders.Value.Orders.Count, orderedQuantities.Count);
@@ -89,32 +84,6 @@ public class SyncStocks(
 
         return SyncReport.Finished(products.Count, skipped, failures);
     }
-
-    /// <summary>The orders of the last 24 hours that nobody has processed yet.</summary>
-    private async Task<Result<ListOrdersResponse>> ListNewOrdersAsync(CancellationToken cancellationToken)
-    {
-        var since = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow.AddHours(-24), ShopTimeZone).DateTime;
-
-        var result = await apiClient.ListOrdersAsync(new ListOrdersRequest
-        {
-            StatusIds = NewOrderStatusId,
-            // Gomag only filters by whole days and does not say if the start day is included, so ask for one more
-            StartDate = DateOnly.FromDateTime(since).AddDays(-1)
-        }, allPages: true, cancellationToken);
-
-        // An order without a date is kept: showing too little stock is safer than selling what we do not have
-        if (result.IsSuccess)
-            result.Value.Orders.RemoveAll(order => order.Date < since);
-
-        return result;
-    }
-
-    private static Dictionary<string, decimal> SumQuantitiesBySku(IEnumerable<OrderResponse> orders) =>
-        orders
-            .SelectMany(order => order.Items)
-            .Where(item => !string.IsNullOrWhiteSpace(item.Sku))
-            .GroupBy(item => item.Sku!.Trim(), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(group => group.Key, group => group.Sum(item => item.Quantity ?? 0), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>One update per product and color, with the stock left after the new orders.</summary>
     private async Task<List<ProductInventoryRequest>> BuildStockUpdatesAsync(

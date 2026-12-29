@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Stocks.QtySync.Gomag.Responses;
+namespace Stocks.GomagAPI.Responses;
 
 /// <summary>
 /// Error envelope used by Gomag. It can arrive with an HTTP 200 status.

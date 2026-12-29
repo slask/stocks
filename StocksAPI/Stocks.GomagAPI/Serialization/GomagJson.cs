@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Stocks.QtySync.Gomag.Serialization;
+namespace Stocks.GomagAPI.Serialization;
 
 internal static class GomagJson
 {

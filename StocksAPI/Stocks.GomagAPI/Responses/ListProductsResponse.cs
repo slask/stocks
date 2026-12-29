@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
-using Stocks.QtySync.Gomag.Serialization;
+using Stocks.GomagAPI.Serialization;
 
-namespace Stocks.QtySync.Gomag.Responses;
+namespace Stocks.GomagAPI.Responses;
 
 public class ListProductsResponse
 {

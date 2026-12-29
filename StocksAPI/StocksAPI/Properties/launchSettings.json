@@ -9,9 +9,10 @@
       "applicationUrl": "http://localhost:5147",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "DB_CONNECTION_STRING": "User Id=postgres.cdeodqmfmohmvevkcxok;Password=zMJD09L3Po0lvk77;Server=aws-1-eu-central-1.pooler.supabase.com;Port=5432;Database=postgres",
         "AUTH0_DOMAIN": "https://dev-gysdokvfktiuig37.eu.auth0.com",
-        "AUTH0_AUDIENCE": "https://tth-stocks-api"
+        "AUTH0_AUDIENCE": "https://tth-stocks-api",
+        "EXTERNAL_API_URL": "https://api.gomag.ro/api/v1/",
+        "EXTERNAL_API_USERNAME": "https://www.shop.teletehnica.ro"
       }
     },
     "https": {

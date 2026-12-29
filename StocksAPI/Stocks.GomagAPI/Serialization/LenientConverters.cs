@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Stocks.QtySync.Gomag.Serialization;
+namespace Stocks.GomagAPI.Serialization;
 
 // Gomag is inconsistent about types: the same field can arrive as a string or a number,
 // and missing values as null or an empty string.

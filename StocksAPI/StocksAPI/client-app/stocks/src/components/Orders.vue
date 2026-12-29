@@ -23,6 +23,9 @@
   const clientName = ref('')
   const clientNameDialog = ref(false)
   const savingClientName = ref(false)
+  const generatingOrder = ref(false)
+
+  const shopOrderClientName = 'Multipli (din shop)'
 
   const { apiGet, apiPost } = useApi()
 
@@ -166,6 +169,58 @@
     saveOrderToStorage() // Save client name immediately
 
     savingClientName.value = false
+  }
+
+  // Starts an order with the products of the new shop orders. The user still reviews and finalizes it.
+  const generateFromShop = async () => {
+    generatingOrder.value = true
+    try {
+      const response = await apiGet('/api/orders/shop-items')
+      const items = response.data.items as OrderItem[]
+
+      if (items.length === 0) {
+        const message =
+          response.data.shopOrderCount === 0
+            ? 'There are no new orders in the shop'
+            : 'None of the products in the new shop orders exist in stock'
+        showNotification(message, 'error')
+        return
+      }
+
+      clientName.value = shopOrderClientName
+      orderItems.value = items
+      saveOrderToStorage()
+      drawerOpen.value = true
+      showProducts.value = true
+
+      await fetchProducts()
+      notifyOrderGenerated(response.data.shopOrderCount)
+    } catch (error: any) {
+      console.error('Error generating order from shop:', error)
+      if (error.response?.status === 403) {
+        showNotification('You do not have permission to generate orders.', 'error')
+        return
+      }
+      showNotification('Failed to read the orders from the shop', 'error')
+    } finally {
+      generatingOrder.value = false
+    }
+  }
+
+  // Shop customers can order more than we have, which the quantity input does not allow, so point it out
+  const notifyOrderGenerated = (shopOrderCount: number) => {
+    const stockCounts = new Map(products.value.map(product => [getItemKey(product), product.stockCount]))
+    const overStock = orderItems.value.filter(
+      item => item.quantity > (stockCounts.get(`${item.productId}-${item.colorId}`) ?? Infinity)
+    )
+
+    if (overStock.length > 0) {
+      const names = overStock.map(item => `${item.productName} ${item.colorCode}`).join(', ')
+      showNotification(`Order generated, but these exceed the available stock: ${names}`, 'error')
+      return
+    }
+
+    showNotification(`Order generated from ${shopOrderCount} shop orders`, 'success')
   }
 
   const addToOrder = (product: ProductItem) => {
@@ -575,6 +630,19 @@
               Back to Orders
             </v-btn>
 
+            <!-- Show Generate from shop button when in orders list view -->
+            <v-btn
+              v-if="!showProducts && !clientName"
+              color="#021828"
+              prepend-icon="mdi-cart-arrow-down"
+              variant="outlined"
+              @click="generateFromShop"
+              :loading="generatingOrder"
+              class="me-2"
+            >
+              Generate from shop
+            </v-btn>
+
             <!-- Show Open Order button when in orders list view -->
             <v-btn
               v-if="!showProducts && !clientName"
@@ -582,6 +650,7 @@
               prepend-icon="mdi-plus"
               variant="elevated"
               @click="openOrder"
+              :disabled="generatingOrder"
             >
               Open Order
             </v-btn>

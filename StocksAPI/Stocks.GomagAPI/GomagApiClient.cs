@@ -2,12 +2,11 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Stocks.QtySync.Gomag;
-using Stocks.QtySync.Gomag.Requests;
-using Stocks.QtySync.Gomag.Responses;
-using Stocks.QtySync.Gomag.Serialization;
+using Stocks.GomagAPI.Requests;
+using Stocks.GomagAPI.Responses;
+using Stocks.GomagAPI.Serialization;
 
-namespace Stocks.QtySync;
+namespace Stocks.GomagAPI;
 
 /// <summary>
 /// Typed client for the Gomag API (https://apidocs.gomag.ro).

@@ -408,3 +408,4 @@ bla
 .github/workflows/.DS_Store
 .DS_Store
 StocksAPI/Stocks.QtySync/local.settings.json
+StocksAPI/update-product-color-skus.sql

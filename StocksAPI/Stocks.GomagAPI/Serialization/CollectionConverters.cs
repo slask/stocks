@@ -1,8 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Stocks.QtySync.Gomag.Responses;
+using Stocks.GomagAPI.Responses;
 
-namespace Stocks.QtySync.Gomag.Serialization;
+namespace Stocks.GomagAPI.Serialization;
 
 /// <summary>
 /// Reads a list that may arrive as an array or as an object keyed by id.

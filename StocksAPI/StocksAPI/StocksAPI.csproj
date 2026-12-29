@@ -4,6 +4,7 @@
         <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
+        <UserSecretsId>86400eff-5f95-4a72-9e63-affb5f8ebb81</UserSecretsId>
     </PropertyGroup>
 
     <ItemGroup>
@@ -22,6 +23,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\Stocks.Data\Stocks.Data.csproj"/>
+        <ProjectReference Include="..\Stocks.GomagAPI\Stocks.GomagAPI.csproj" />
     </ItemGroup>
 
     <ItemGroup>
