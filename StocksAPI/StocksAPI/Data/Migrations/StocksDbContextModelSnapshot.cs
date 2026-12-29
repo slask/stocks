@@ -22,6 +22,28 @@ namespace StocksAPI.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Stocks.Domain.Models.FinalizedShopOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("OrderDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("OrderNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderDate", "OrderNumber")
+                        .IsUnique();
+
+                    b.ToTable("FinalizedShopOrders");
+                });
+
             modelBuilder.Entity("Stocks.Domain.Models.Order", b =>
                 {
                     b.Property<Guid>("Id")

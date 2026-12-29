@@ -43,6 +43,9 @@ public class SyncStocks(
     /// <summary>Runs the whole update and returns the report to show in the admin page.</summary>
     private async Task<string> SyncAsync(CancellationToken cancellationToken)
     {
+        // Taken before asking the shop, so that no order it returns is too old to be found among the finalized ones
+        var since = DateTime.UtcNow - NewOrders.MaxAge;
+
         // Without the orders we would put already sold items back on sale, so nothing is sent when they are missing
         var orders = await apiClient.ListNewOrdersAsync(cancellationToken);
         if (!orders.IsSuccess)
@@ -51,6 +54,12 @@ public class SyncStocks(
                 orders.StatusCode, orders.ErrorMessage);
             return SyncReport.OrdersNotRead(orders.ErrorMessage);
         }
+
+        // The products of these orders were already taken out of our stock, even if the shop still has them as new
+        var finalizedNumbers = await db.GetFinalizedShopOrderNumbersAsync(since, cancellationToken);
+        var skippedOrders = orders.Value.Orders.RemoveAll(order => finalizedNumbers.Contains(order.GetNumber()));
+        if (skippedOrders > 0)
+            logger.LogInformation("Skipped {orderCount} new orders already finalized here", skippedOrders);
 
         var orderedQuantities = orders.Value.Orders.SumQuantitiesBySku();
         var products = await BuildStockUpdatesAsync(orderedQuantities, cancellationToken);

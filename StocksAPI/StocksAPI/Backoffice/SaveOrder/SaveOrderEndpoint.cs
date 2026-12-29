@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using FastEndpoints;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Stocks.Data;
 using Stocks.Domain.Models;
+using Stocks.GomagAPI;
 using StocksAPI.Data;
 using Order = Stocks.Domain.Models.Order;
 
@@ -20,6 +22,8 @@ public class SaveOrderEndpoint(StocksDbContext db, ILogger<SaveOrderEndpoint> lo
     {
         // Extract username from the JWT token
         var username = User.Identity?.Name ?? "unknown";
+
+        await RememberShopOrdersAsync(req.ShopOrders, ct);
 
         // Create the order entity
         var order = new Order
@@ -106,7 +110,16 @@ public class SaveOrderEndpoint(StocksDbContext db, ILogger<SaveOrderEndpoint> lo
 
         // Save to database
         await db.Orders.AddAsync(order, ct);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException exception) when (req.ShopOrders.Count > 0
+            && exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Someone else finalized the same shop orders after we checked. Nothing was saved
+            ThrowAlreadyFinalized(req.ShopOrders.Select(shopOrder => shopOrder.OrderNumber));
+        }
 
         // Return response
         await Send.OkAsync(new SaveOrderResponse
@@ -115,4 +128,39 @@ public class SaveOrderEndpoint(StocksDbContext db, ILogger<SaveOrderEndpoint> lo
             Message = "Order saved successfully and stock updated"
         }, ct);
     }
+
+    /// <summary>
+    /// Adds the shop orders to the finalized ones, to be saved together with the order.
+    /// Refuses the order when another one already took their products out of the stock.
+    /// </summary>
+    private async Task RememberShopOrdersAsync(List<ShopOrderDto> shopOrders, CancellationToken ct)
+    {
+        if (shopOrders.Count == 0)
+            return;
+
+        // Goes further back than usual only for an order generated earlier and left unfinished
+        var since = shopOrders.Min(shopOrder => shopOrder.OrderDate.ToUniversalTime());
+        if (since > DateTime.UtcNow - NewOrders.MaxAge)
+            since = DateTime.UtcNow - NewOrders.MaxAge;
+
+        var numbers = shopOrders.Select(shopOrder => shopOrder.OrderNumber).ToList();
+        var alreadyFinalized = await db.FinalizedShopOrders
+            .Where(finalized => finalized.OrderDate >= since && numbers.Contains(finalized.OrderNumber))
+            .Select(finalized => finalized.OrderNumber)
+            .ToListAsync(ct);
+
+        if (alreadyFinalized.Count > 0)
+            ThrowAlreadyFinalized(alreadyFinalized);
+
+        db.FinalizedShopOrders.AddRange(shopOrders.Select(shopOrder => new FinalizedShopOrder
+        {
+            Id = Guid.NewGuid(),
+            OrderNumber = shopOrder.OrderNumber,
+            OrderDate = shopOrder.OrderDate.ToUniversalTime()
+        }));
+    }
+
+    private void ThrowAlreadyFinalized(IEnumerable<string> orderNumbers) =>
+        ThrowError($"These shop orders were already finalized: {string.Join(", ", orderNumbers)}. " +
+                   "Clear this order and generate it again.", StatusCodes.Status409Conflict);
 }

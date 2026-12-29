@@ -9,6 +9,7 @@ public class StocksDbContext(DbContextOptions<StocksDbContext> options) : DbCont
     public DbSet<Order> Orders { get; set; }
     public DbSet<OrderItem> OrderItems { get; set; }
     public DbSet<StockSyncRun> StockSyncRuns { get; set; }
+    public DbSet<FinalizedShopOrder> FinalizedShopOrders { get; set; }
     
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -80,6 +81,17 @@ public class StocksDbContext(DbContextOptions<StocksDbContext> options) : DbCont
             entity.HasKey(r => r.Id);
             entity.Property(r => r.CreatedAt).IsRequired();
             entity.Property(r => r.Status).IsRequired();
+        });
+
+        // Configure FinalizedShopOrder entity
+        modelBuilder.Entity<FinalizedShopOrder>(entity =>
+        {
+            entity.HasKey(o => o.Id);
+            entity.Property(o => o.OrderNumber).IsRequired().HasMaxLength(50);
+            entity.Property(o => o.OrderDate).IsRequired();
+            // The date comes first because every search filters by it. Unique so that two users finalizing
+            // the same shop order at the same moment cannot take its products out of the stock twice
+            entity.HasIndex(o => new { o.OrderDate, o.OrderNumber }).IsUnique();
         });
     }
 }

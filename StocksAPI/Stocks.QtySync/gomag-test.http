@@ -24,7 +24,7 @@ GET {{host}}/products?allPages=true
 X-Test-Key: {{testKey}}
 
 ### Orders, first page (contains customer data)
-GET {{host}}/orders?statusId=1
+GET {{host}}/orders?statusIds=1
 X-Test-Key: {{testKey}}
 
 ### New orders of the last 7 days, all pages: what the nightly sync and "Generate from shop" use (contains customer data)

@@ -9,7 +9,7 @@ public static class NewOrders
     private const string NewOrderStatusId = "1";
 
     /// <summary>Older orders are ignored, even if they are still marked as new.</summary>
-    private static readonly TimeSpan MaxAge = TimeSpan.FromDays(7);
+    public static readonly TimeSpan MaxAge = TimeSpan.FromDays(7);
 
     // Gomag sends order dates without an offset. The shop is Romanian, so they are read as Romanian time.
     private static readonly TimeZoneInfo ShopTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
@@ -33,6 +33,13 @@ public static class NewOrders
 
         return result;
     }
+
+    /// <summary>The number that identifies the order among those finalized here.</summary>
+    public static string GetNumber(this OrderResponse order) => order.Number ?? order.Id ?? string.Empty;
+
+    /// <summary>When the order was placed, in UTC. Null when Gomag sent no date.</summary>
+    public static DateTime? GetDateUtc(this OrderResponse order) =>
+        order.Date is { } date ? new DateTimeOffset(date, ShopTimeZone.GetUtcOffset(date)).UtcDateTime : null;
 
     /// <summary>
     /// The total quantity ordered of each SKU. SKUs that differ only by case or surrounding spaces are the same product.

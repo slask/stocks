@@ -18,6 +18,24 @@ public class SaveOrderValidator : Validator<SaveOrderRequest>
             .WithMessage("At least one order item is required");
 
         RuleForEach(x => x.Items).SetValidator(new OrderItemValidator());
+
+        RuleForEach(x => x.ShopOrders).SetValidator(new ShopOrderValidator());
+    }
+}
+
+public class ShopOrderValidator : Validator<ShopOrderDto>
+{
+    public ShopOrderValidator()
+    {
+        RuleFor(x => x.OrderNumber)
+            .NotEmpty()
+            .WithMessage("Shop order number is required")
+            .MaximumLength(50)
+            .WithMessage("Shop order number cannot exceed 50 characters");
+
+        RuleFor(x => x.OrderDate)
+            .NotEmpty()
+            .WithMessage("Shop order date is required");
     }
 }
 

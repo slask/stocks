@@ -5,6 +5,7 @@
   import type ProductItem from '../models/ProductItem'
   import { ProductType, getProductTypeDisplayName } from '../models/ProductType'
   import type OrderItem from '../models/OrderItem'
+  import type ShopOrder from '../models/ShopOrder'
   import OrdersList from './OrdersList.vue'
   import { useAuth0 } from '@auth0/auth0-vue'
 
@@ -15,6 +16,8 @@
   const search = ref('')
   const showProducts = ref(false)
   const orderItems = ref<OrderItem[]>([])
+  // The shop orders the current order was generated from, remembered by the backend when it is finalized
+  const shopOrders = ref<ShopOrder[]>([])
   const quantities = ref<Record<string, number>>({})
   const drawerOpen = ref(true)
   const clearOrderDialog = ref(false)
@@ -39,6 +42,7 @@
   const snackbar = ref(false)
   const snackbarText = ref('')
   const snackbarColor = ref('success')
+  const snackbarTimeout = ref(4000)
 
   // Define table headers for products
   const headers = [
@@ -177,24 +181,32 @@
     try {
       const response = await apiGet('/api/orders/shop-items')
       const items = response.data.items as OrderItem[]
+      const shopOrderCount = response.data.shopOrderCount as number
+      const alreadyFinalized = response.data.alreadyFinalizedOrderNumbers as string[]
 
       if (items.length === 0) {
-        const message =
-          response.data.shopOrderCount === 0
-            ? 'There are no new orders in the shop'
-            : 'None of the products in the new shop orders exist in stock'
-        showNotification(message, 'error')
+        if (shopOrderCount > 0) {
+          showNotification('None of the products in the new shop orders exist in stock', 'error')
+        } else if (alreadyFinalized.length > 0) {
+          showNotification(
+            `Nothing to generate. All the orders still marked as new in Gomag were already finalized here: ${alreadyFinalized.join(', ')}`,
+            'warning'
+          )
+        } else {
+          showNotification('There are no new orders in the shop', 'error')
+        }
         return
       }
 
       clientName.value = shopOrderClientName
       orderItems.value = items
+      shopOrders.value = response.data.shopOrders
       saveOrderToStorage()
       drawerOpen.value = true
       showProducts.value = true
 
       await fetchProducts()
-      notifyOrderGenerated(response.data.shopOrderCount)
+      notifyOrderGenerated(alreadyFinalized)
     } catch (error: any) {
       console.error('Error generating order from shop:', error)
       if (error.response?.status === 403) {
@@ -207,8 +219,16 @@
     }
   }
 
-  // Shop customers can order more than we have, which the quantity input does not allow, so point it out
-  const notifyOrderGenerated = (shopOrderCount: number) => {
+  const notifyOrderGenerated = (alreadyFinalized: string[]) => {
+    const warnings: string[] = []
+
+    if (alreadyFinalized.length > 0) {
+      warnings.push(
+        `This order contains only the products of the new shop orders. Gomag still has older orders marked as new that were already finalized here: ${alreadyFinalized.join(', ')}.`
+      )
+    }
+
+    // Shop customers can order more than we have, which the quantity input does not allow, so point it out
     const stockCounts = new Map(products.value.map(product => [getItemKey(product), product.stockCount]))
     const overStock = orderItems.value.filter(
       item => item.quantity > (stockCounts.get(`${item.productId}-${item.colorId}`) ?? Infinity)
@@ -216,11 +236,15 @@
 
     if (overStock.length > 0) {
       const names = overStock.map(item => `${item.productName} ${item.colorCode}`).join(', ')
-      showNotification(`Order generated, but these exceed the available stock: ${names}`, 'error')
+      warnings.push(`These products exceed the available stock: ${names}.`)
+    }
+
+    if (warnings.length > 0) {
+      showNotification(warnings.join(' '), 'warning')
       return
     }
 
-    showNotification(`Order generated from ${shopOrderCount} shop orders`, 'success')
+    showNotification(`Order generated from ${shopOrders.value.length} shop orders`, 'success')
   }
 
   const addToOrder = (product: ProductItem) => {
@@ -273,6 +297,8 @@
 
     if (index >= 0) {
       orderItems.value.splice(index, 1)
+      // With nothing left of the generated order, its shop orders must not count as finalized
+      if (orderItems.value.length === 0) shopOrders.value = []
       saveOrderToStorage()
       showNotification('Item removed from order', 'success')
     }
@@ -282,6 +308,7 @@
     const orderData = {
       clientName: clientName.value,
       items: orderItems.value,
+      shopOrders: shopOrders.value,
     }
     localStorage.setItem('currentOrder', JSON.stringify(orderData))
   }
@@ -294,10 +321,12 @@
 
         orderItems.value = orderData.items
         clientName.value = orderData.clientName || ''
+        shopOrders.value = orderData.shopOrders || []
       } catch (error) {
         console.error('Error loading order from storage:', error)
         orderItems.value = []
         clientName.value = ''
+        shopOrders.value = []
       }
     }
   }
@@ -308,6 +337,7 @@
 
   const confirmClearOrder = () => {
     orderItems.value = []
+    shopOrders.value = []
     clientName.value = ''
     localStorage.removeItem('currentOrder')
     clearOrderDialog.value = false
@@ -324,9 +354,11 @@
     clearOrderDialog.value = false
   }
 
-  const showNotification = (message: string, color: 'success' | 'error') => {
+  const showNotification = (message: string, color: 'success' | 'error' | 'warning') => {
     snackbarText.value = message
-    snackbarColor.value = color === 'error' ? '#EB0E0E' : '#21603D'
+    snackbarColor.value = { success: '#21603D', error: '#EB0E0E', warning: 'warning' }[color]
+    // Warnings are longer and need time to be read
+    snackbarTimeout.value = color === 'warning' ? 15000 : 4000
     snackbar.value = true
   }
 
@@ -341,12 +373,14 @@
       const response = await apiPost('/api/orders', {
         clientName: clientName.value,
         items: orderItems.value,
+        shopOrders: shopOrders.value,
       })
       console.log('Finalize Order response:', response.data)
 
       generateExcelFile()
 
       orderItems.value = []
+      shopOrders.value = []
       clientName.value = ''
       localStorage.removeItem('currentOrder')
       finalizeOrderDialog.value = false
@@ -364,7 +398,11 @@
         showNotification('You do not have permission to finalize orders.', 'error')
         return
       }
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to finalize order'
+      const errorMessage =
+        error.response?.data?.errors?.generalErrors?.[0] ||
+        error.response?.data?.message ||
+        error.message ||
+        'Failed to finalize order'
       showNotification(`Error: ${errorMessage}`, 'error')
     } finally {
       finalizingOrder.value = false
@@ -995,7 +1033,7 @@
     </v-navigation-drawer>
 
     <!-- Notification Snackbar -->
-    <v-snackbar v-model="snackbar" :color="snackbarColor" timeout="4000" location="top right">
+    <v-snackbar v-model="snackbar" :color="snackbarColor" :timeout="snackbarTimeout" location="top right">
       {{ snackbarText }}
       <template v-slot:actions>
         <v-btn variant="text" @click="snackbar = false">Close</v-btn>
